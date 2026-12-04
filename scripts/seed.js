@@ -271,6 +271,41 @@ const gallery = [
     caption: 'Guiding laymen into responsible study of God\'s Word to be actively involved in ministry.',
     order: 13,
   },
+  {
+    title: 'Interactive Bible Study Workshop',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/bible-study-workshop.jpg',
+    caption: 'Small-group discipleship and specialty group study around open Scriptures and study manuals.',
+    order: 14,
+  },
+  {
+    title: 'Discipleship Study Tables',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/discipleship-study-tables.jpg',
+    caption: 'Believers engaging together in discipleship training to grow into grounded leaders.',
+    order: 15,
+  },
+  {
+    title: 'Marketplace & Stewardship Teaching',
+    category: 'Conferences',
+    imageUrl: '/uploads/gallery/pulpit-teaching-session.jpg',
+    caption: 'Equipping believers to serve as Ambassadors for Christ in the marketplace and community.',
+    order: 16,
+  },
+  {
+    title: 'Leadership & Policy Training Session',
+    category: 'Conferences',
+    imageUrl: '/uploads/gallery/leadership-training-delegates.jpg',
+    caption: 'Leaders reviewing training guides during an administrative and ministry equipping seminar.',
+    order: 17,
+  },
+  {
+    title: 'Ministry of the Word',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/word-ministry-podium.jpg',
+    caption: 'Preaching and teaching God\'s Word to build grounded, faithful leaders.',
+    order: 18,
+  },
 ];
 
 // Generate slug helper (mirrors the model's pre-save hook)
