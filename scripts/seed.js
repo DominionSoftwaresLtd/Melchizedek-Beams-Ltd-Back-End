@@ -229,6 +229,48 @@ const gallery = [
     caption: 'Life coaching and mentorship during community outreach visits.',
     order: 7,
   },
+  {
+    title: 'Discipleship Training Graduation',
+    category: 'Graduation Days',
+    imageUrl: '/uploads/gallery/discipleship-graduation-certificate.jpg',
+    caption: 'Awarding a Discipleship Training Certificate of Completion after equipping believers for ministry.',
+    order: 8,
+  },
+  {
+    title: 'Prayer & Spiritual Anointing',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/prayer-anointing-commissioning.jpg',
+    caption: 'Laying on of hands in prayer — guiding believers to use their gifts while walking in their spiritual anointing.',
+    order: 9,
+  },
+  {
+    title: 'Youth & Children\'s Nurture',
+    category: 'Community Outreach',
+    imageUrl: '/uploads/gallery/youth-nurture-outreach.jpg',
+    caption: 'Guiding young people in the Word, evangelism, nurture, and community building.',
+    order: 10,
+  },
+  {
+    title: 'Pastoral Mentorship & Care',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/pastoral-mentorship-counsel.jpg',
+    caption: 'Personal encouragement, life coaching, and listening in fellowship.',
+    order: 11,
+  },
+  {
+    title: 'Church Planting & Leadership',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/church-planting-leadership.jpg',
+    caption: 'Leaders collaborating in church planting, discipleship, and community development.',
+    order: 12,
+  },
+  {
+    title: 'Responsible Word Study & Dialogue',
+    category: 'Conferences',
+    imageUrl: '/uploads/gallery/word-study-fellowship-teaching.jpg',
+    caption: 'Guiding laymen into responsible study of God\'s Word to be actively involved in ministry.',
+    order: 13,
+  },
 ];
 
 // Generate slug helper (mirrors the model's pre-save hook)
