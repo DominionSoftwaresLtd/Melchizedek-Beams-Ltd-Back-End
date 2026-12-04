@@ -179,6 +179,58 @@ const testimonials = [
   },
 ];
 
+const gallery = [
+  {
+    title: 'Marketplace & Leadership Conference Session',
+    category: 'Conferences',
+    imageUrl: '/uploads/gallery/marketplace-conference-session.jpg',
+    caption: 'Equipping believers as a professional priesthood in the marketplace through interactive teaching.',
+    order: 1,
+  },
+  {
+    title: 'Conference Leaders & Participants',
+    category: 'Conferences',
+    imageUrl: '/uploads/gallery/leadership-conference-delegates.jpg',
+    caption: 'Ministry leaders and delegates gathered for collaboration, Word study, and discipleship.',
+    order: 2,
+  },
+  {
+    title: 'Fellowship & Church Community',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/fellowship-church-community.jpg',
+    caption: 'Believers gathered together following a fellowship, nurture, and Word study meeting.',
+    order: 3,
+  },
+  {
+    title: 'Community Outreach & Empowerment',
+    category: 'Community Outreach',
+    imageUrl: '/uploads/gallery/community-outreach-certificate.jpg',
+    caption: 'Working with community members to promote impactful life skills and better livelihood.',
+    order: 4,
+  },
+  {
+    title: 'Leadership Collaboration & Mentorship',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/ministry-leaders-dialogue.jpg',
+    caption: 'Ministry leaders listening and supporting one another for a collective goal.',
+    order: 5,
+  },
+  {
+    title: 'Ministry Leadership Fellowship',
+    category: 'Fellowship Meetings',
+    imageUrl: '/uploads/gallery/ministry-leadership-group.jpg',
+    caption: 'Pastoral and community leaders united in service, resilience, and stability.',
+    order: 6,
+  },
+  {
+    title: 'Field Outreach & Mentorship',
+    category: 'Community Outreach',
+    imageUrl: '/uploads/gallery/outreach-mentorship-field.jpg',
+    caption: 'Life coaching and mentorship during community outreach visits.',
+    order: 7,
+  },
+];
+
 // Generate slug helper (mirrors the model's pre-save hook)
 const toSlug = (title) =>
   title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -193,6 +245,7 @@ const seedDatabase = async () => {
     await Article.deleteMany();
     await Team.deleteMany();
     await Testimonial.deleteMany();
+    await Gallery.deleteMany();
 
     // ── Seed content ─────────────────────────────────
     console.log('Seeding programmes...');
@@ -209,6 +262,9 @@ const seedDatabase = async () => {
 
     console.log('Seeding testimonials...');
     await Testimonial.insertMany(testimonials);
+
+    console.log('Seeding gallery...');
+    await Gallery.insertMany(gallery);
 
     // ── Seed admin user ──────────────────────────────
     console.log('Seeding admin user...');
