@@ -5,6 +5,13 @@ import { sendDonationReceipt } from '../utils/email.js';
 
 const router = express.Router();
 
+// Donations are switched off until a real M-Pesa (Daraja) integration is configured.
+// Set DONATIONS_ENABLED=true to turn the public endpoints back on.
+const donationsEnabled = (req, res, next) => {
+  if (process.env.DONATIONS_ENABLED === 'true') return next();
+  return res.status(503).json({ success: false, message: 'Online giving is not available yet.' });
+};
+
 // GET /api/donations  — admin only
 router.get('/', protect, authorize('admin'), async (req, res) => {
   try {
@@ -16,7 +23,7 @@ router.get('/', protect, authorize('admin'), async (req, res) => {
 });
 
 // POST /api/donations/initiate  — public: initiate M-Pesa STK push
-router.post('/initiate', async (req, res) => {
+router.post('/initiate', donationsEnabled, async (req, res) => {
   try {
     const { donorName, email, phone, amount, cause, anonymous } = req.body;
 
@@ -67,7 +74,7 @@ router.post('/initiate', async (req, res) => {
 });
 
 // POST /api/donations/confirm  — called after user confirms payment (or M-Pesa callback)
-router.post('/confirm', async (req, res) => {
+router.post('/confirm', donationsEnabled, async (req, res) => {
   try {
     const { donationId, transactionCode } = req.body;
     const donation = await Donation.findById(donationId);
@@ -100,7 +107,7 @@ router.post('/confirm', async (req, res) => {
 });
 
 // M-Pesa Daraja callback (registered at MPESA_CALLBACK_URL)
-router.post('/mpesa-callback', async (req, res) => {
+router.post('/mpesa-callback', donationsEnabled, async (req, res) => {
   try {
     const { Body } = req.body;
     const stkCallback = Body?.stkCallback;

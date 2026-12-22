@@ -1,6 +1,8 @@
 import express from 'express';
 import Programme from '../models/Programme.js';
 
+import { protect, authorize } from '../middleware/auth.js';
+
 const router = express.Router();
 
 // @route   GET /api/programmes
@@ -44,7 +46,7 @@ router.get('/:id', async (req, res) => {
 // @route   POST /api/programmes
 // @desc    Create a new programme
 // @access  Private (Admin)
-router.post('/', async (req, res) => {
+router.post('/', protect, authorize('admin'), async (req, res) => {
   try {
     const programme = await Programme.create(req.body);
     res.status(201).json({ success: true, data: programme });
@@ -56,7 +58,7 @@ router.post('/', async (req, res) => {
 // @route   PUT /api/programmes/:id
 // @desc    Update a programme
 // @access  Private (Admin)
-router.put('/:id', async (req, res) => {
+router.put('/:id', protect, authorize('admin'), async (req, res) => {
   try {
     const programme = await Programme.findByIdAndUpdate(
       req.params.id,
@@ -77,7 +79,7 @@ router.put('/:id', async (req, res) => {
 // @route   DELETE /api/programmes/:id
 // @desc    Delete a programme
 // @access  Private (Admin)
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', protect, authorize('admin'), async (req, res) => {
   try {
     const programme = await Programme.findByIdAndDelete(req.params.id);
 

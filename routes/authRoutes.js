@@ -3,13 +3,16 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import User from '../models/User.js';
 import OTP from '../models/OTP.js';
-import { protect } from '../middleware/auth.js';
+import { protect, authorize } from '../middleware/auth.js';
 import { sendOtpEmail } from '../utils/email.js';
 
 const router = express.Router();
 
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE || '30d' });
+
+// Coerce request values to plain strings so objects like {"$ne": ""} can never reach a query
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
 const userResponse = (user) => ({
   id: user._id,
@@ -22,7 +25,8 @@ const userResponse = (user) => ({
 // ── POST /api/auth/login ──────────────────────────────────────────
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = str(req.body.email);
+    const password = str(req.body.password);
     if (!email || !password)
       return res.status(400).json({ success: false, message: 'Please provide email and password' });
 
@@ -36,14 +40,19 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// ── POST /api/auth/register (admin/seed use) ──────────────────────
-router.post('/register', async (req, res) => {
+// ── POST /api/auth/register (admin only) ──────────────────────────
+router.post('/register', protect, authorize('admin'), async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const name = str(req.body.name);
+    const email = str(req.body.email);
+    const password = str(req.body.password);
+    const role = ['admin', 'student'].includes(req.body.role) ? req.body.role : 'student';
+    if (!name || !email || password.length < 8)
+      return res.status(400).json({ success: false, message: 'Name, email and a password of at least 8 characters are required' });
     if (await User.findOne({ email: email.toLowerCase() }))
       return res.status(400).json({ success: false, message: 'User already exists' });
 
-    const user = await User.create({ name, email, password, role: role || 'student' });
+    const user = await User.create({ name, email, password, role });
     res.status(201).json({ success: true, token: signToken(user._id), user: userResponse(user) });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
@@ -59,7 +68,10 @@ router.get('/me', protect, async (req, res) => {
 // ── PATCH /api/auth/change-password ──────────────────────────────
 router.patch('/change-password', protect, async (req, res) => {
   try {
-    const { currentPassword, newPassword } = req.body;
+    const currentPassword = str(req.body.currentPassword);
+    const newPassword = str(req.body.newPassword);
+    if (newPassword.length < 8)
+      return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
     const user = await User.findById(req.user._id).select('+password');
     if (!(await user.matchPassword(currentPassword)))
       return res.status(401).json({ success: false, message: 'Current password is incorrect' });
@@ -77,23 +89,26 @@ router.patch('/change-password', protect, async (req, res) => {
 // Generates a 6-digit OTP and emails it
 router.post('/forgot-password', async (req, res) => {
   try {
-    const { email } = req.body;
-    const user = await User.findOne({ email: email?.toLowerCase() });
+    const email = str(req.body.email).toLowerCase();
+    if (!email) return res.status(400).json({ success: false, message: 'Please provide your email' });
+    const user = await User.findOne({ email });
     // Always respond success so we don't expose whether email exists
     if (!user) return res.json({ success: true, message: 'If that email exists, an OTP has been sent.' });
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 min
 
     // Invalidate old OTPs for this email
-    await OTP.deleteMany({ email: email.toLowerCase() });
-    await OTP.create({ email: email.toLowerCase(), otp, expiresAt });
+    await OTP.deleteMany({ email });
+    await OTP.create({ email, otp, expiresAt });
 
     try {
       await sendOtpEmail({ name: user.name, email: user.email, otp });
     } catch (emailErr) {
       // Don't fail the request if email is not configured — return OTP in dev
-      if (process.env.NODE_ENV !== 'production') {
+      // Only ever reveal the code when explicitly running in development —
+      // a server that forgot to set NODE_ENV must not hand out reset codes.
+      if (process.env.NODE_ENV === 'development') {
         return res.json({ success: true, message: 'OTP generated (email not configured in dev).', devOtp: otp });
       }
     }
@@ -107,8 +122,11 @@ router.post('/forgot-password', async (req, res) => {
 // ── POST /api/auth/verify-otp ─────────────────────────────────────
 router.post('/verify-otp', async (req, res) => {
   try {
-    const { email, otp } = req.body;
-    const record = await OTP.findOne({ email: email?.toLowerCase(), otp, used: false });
+    const email = str(req.body.email).toLowerCase();
+    const otp = str(req.body.otp);
+    if (!email || !/^\d{6}$/.test(otp))
+      return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+    const record = await OTP.findOne({ email, otp, used: false });
     if (!record || record.expiresAt < new Date())
       return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
 
@@ -118,7 +136,8 @@ router.post('/verify-otp', async (req, res) => {
     await record.save();
 
     // Store hashed reset token on user (expires 10 min)
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email });
+    if (!user) return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     user.resetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
     user.resetTokenExpiry = new Date(Date.now() + 10 * 60 * 1000);
     await user.save();
@@ -132,7 +151,10 @@ router.post('/verify-otp', async (req, res) => {
 // ── POST /api/auth/reset-password ────────────────────────────────
 router.post('/reset-password', async (req, res) => {
   try {
-    const { resetToken, newPassword } = req.body;
+    const resetToken = str(req.body.resetToken);
+    const newPassword = str(req.body.newPassword);
+    if (!resetToken || newPassword.length < 8)
+      return res.status(400).json({ success: false, message: 'A valid reset token and a password of at least 8 characters are required' });
     const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
 
     const user = await User.findOne({

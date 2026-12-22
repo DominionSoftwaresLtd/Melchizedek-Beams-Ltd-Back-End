@@ -1,6 +1,8 @@
 import express from 'express';
 import Gallery from '../models/Gallery.js';
 
+import { protect, authorize } from '../middleware/auth.js';
+
 const router = express.Router();
 
 router.get('/', async (req, res) => {
@@ -14,7 +16,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', protect, authorize('admin'), async (req, res) => {
   try {
     const image = await Gallery.create(req.body);
     res.status(201).json({ success: true, data: image });
@@ -23,7 +25,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', protect, authorize('admin'), async (req, res) => {
   try {
     const image = await Gallery.findByIdAndDelete(req.params.id);
     if (!image) {

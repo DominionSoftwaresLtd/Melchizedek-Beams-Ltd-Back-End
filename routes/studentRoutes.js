@@ -84,7 +84,7 @@ router.post('/:id/certificate', protect, authorize('admin'), async (req, res) =>
         beamType: prog.programmeId?.beamType,
         completedAt: prog.completedAt,
         issuedAt: prog.certificateIssuedAt,
-        issuedBy: 'Melchizedek Beams Ltd',
+        issuedBy: 'Melchizedeck Beams Ltd',
       },
     });
   } catch (err) {
@@ -118,7 +118,7 @@ router.get('/:id/certificate/:programmeId', protect, async (req, res) => {
         beamType: prog.programmeId?.beamType,
         completedAt: prog.completedAt,
         issuedAt: prog.certificateIssuedAt,
-        issuedBy: 'Melchizedek Beams Ltd',
+        issuedBy: 'Melchizedeck Beams Ltd',
       },
     });
   } catch (err) {

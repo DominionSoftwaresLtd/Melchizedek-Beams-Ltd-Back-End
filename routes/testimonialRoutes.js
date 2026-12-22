@@ -1,6 +1,8 @@
 import express from 'express';
 import Testimonial from '../models/Testimonial.js';
 
+import { protect, authorize } from '../middleware/auth.js';
+
 const router = express.Router();
 
 router.get('/', async (req, res) => {
@@ -12,7 +14,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', protect, authorize('admin'), async (req, res) => {
   try {
     const testimonial = await Testimonial.create(req.body);
     res.status(201).json({ success: true, data: testimonial });

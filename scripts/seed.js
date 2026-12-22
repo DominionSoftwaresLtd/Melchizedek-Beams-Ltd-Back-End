@@ -34,7 +34,7 @@ const programmes = [
     beamType: 'Foundation Beams', enrollmentStatus: 'Open for Enrollment',
   },
   {
-    title: 'Melchizedek Leadership Cohort',
+    title: 'Melchizedeck Leadership Cohort',
     targetAudience: 'Leaders',
     duration: '12 Weeks',
     schedule: 'Cohort-based',
@@ -129,9 +129,9 @@ const team = [
   {
     name: 'Rev. Samuel Kariuki',
     title: 'Senior Leader & Lead Pastor',
-    bio: 'Rev. Samuel is the founding leader of Melchizedek Beams Ltd, with over 20 years of pastoral experience.',
+    bio: 'Rev. Samuel is the founding leader of Melchizedeck Beams Ltd, with over 20 years of pastoral experience.',
     imageUrl: '/images/team/samuel.jpg',
-    email: 'samuel@melchizedekbeams.org',
+    email: 'samuel@melchizedeckbeams.co.ke',
     order: 1,
   },
   {
@@ -139,7 +139,7 @@ const team = [
     title: 'Prayer Ministry Coordinator',
     bio: 'Mama Esther has led prayer ministries for 18 years and is known for her powerful intercessory gift.',
     imageUrl: '/images/team/esther.jpg',
-    email: 'esther@melchizedekbeams.org',
+    email: 'esther@melchizedeckbeams.co.ke',
     order: 2,
   },
   {
@@ -147,7 +147,7 @@ const team = [
     title: 'Youth Ministry Leader',
     bio: 'Pastor David has over 10 years of experience in youth discipleship.',
     imageUrl: '/images/team/david.jpg',
-    email: 'david@melchizedekbeams.org',
+    email: 'david@melchizedeckbeams.co.ke',
     order: 3,
   },
 ];
@@ -163,7 +163,7 @@ const testimonials = [
   },
   {
     name: 'James Omondi',
-    programme: 'Melchizedek Leadership Cohort',
+    programme: 'Melchizedeck Leadership Cohort',
     quote: 'The Leadership Cohort challenged me to step up as a spiritual leader in my home and workplace. The accountability relationships I formed have been invaluable.',
     imageUrl: '/images/testimonials/james.jpg',
     rating: 5,
@@ -313,6 +313,11 @@ const toSlug = (title) =>
   title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
 const seedDatabase = async () => {
+  // Seeding DELETES all programmes, articles, team, testimonials and gallery items.
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
+    console.error('Refusing to seed: NODE_ENV=production would wipe live content. Re-run with --force if you are sure.');
+    process.exit(1);
+  }
   try {
     await connectDB();
 
@@ -345,17 +350,20 @@ const seedDatabase = async () => {
 
     // ── Seed admin user ──────────────────────────────
     console.log('Seeding admin user...');
-    const existingAdmin = await User.findOne({ email: 'info@melchizedekbeams.org' });
-    if (!existingAdmin) {
+    const adminEmail = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
+    const adminPassword = process.env.ADMIN_PASSWORD || '';
+    if (!adminEmail || adminPassword.length < 10) {
+      console.log('⚠️  ADMIN_EMAIL / ADMIN_PASSWORD (10+ chars) not set in .env — skipping admin user.');
+    } else if (await User.findOne({ email: adminEmail })) {
+      console.log(`ℹ️  Admin user ${adminEmail} already exists, skipping.`);
+    } else {
       await User.create({
-        name: 'Melchizedek Beams Admin',
-        email: 'info@melchizedekbeams.org',
-        password: 'MelchizedekBeams',
+        name: process.env.ADMIN_NAME || 'Melchizedeck Beams Admin',
+        email: adminEmail,
+        password: adminPassword,
         role: 'admin',
       });
-      console.log('✅ Admin user created: info@melchizedekbeams.org / MelchizedekBeams');
-    } else {
-      console.log('ℹ️  Admin user already exists, skipping.');
+      console.log(`✅ Admin user created: ${adminEmail} (password from ADMIN_PASSWORD)`);
     }
 
     console.log('✅ Database seeded successfully!');

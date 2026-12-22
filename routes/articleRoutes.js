@@ -1,6 +1,8 @@
 import express from 'express';
 import Article from '../models/Article.js';
 
+import { protect, authorize } from '../middleware/auth.js';
+
 const router = express.Router();
 
 // Get all articles
@@ -39,7 +41,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create article
-router.post('/', async (req, res) => {
+router.post('/', protect, authorize('admin'), async (req, res) => {
   try {
     const article = await Article.create(req.body);
     res.status(201).json({ success: true, data: article });
@@ -49,7 +51,7 @@ router.post('/', async (req, res) => {
 });
 
 // Update article
-router.put('/:id', async (req, res) => {
+router.put('/:id', protect, authorize('admin'), async (req, res) => {
   try {
     const article = await Article.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
@@ -67,7 +69,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete article
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', protect, authorize('admin'), async (req, res) => {
   try {
     const article = await Article.findByIdAndDelete(req.params.id);
 

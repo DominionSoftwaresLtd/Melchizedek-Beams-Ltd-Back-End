@@ -3,6 +3,8 @@ dotenv.config();
 
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import connectDB from './config/db.js';
@@ -23,27 +25,67 @@ import authRoutes        from './routes/authRoutes.js';
 import studentRoutes     from './routes/studentRoutes.js';
 import uploadRoutes      from './routes/uploadRoutes.js';
 
+// ── Fail fast on missing configuration ────────────────────────────
+const missing = ['MONGODB_URI', 'JWT_SECRET'].filter((k) => !process.env[k]);
+if (missing.length) {
+  console.error(`Missing required environment variables: ${missing.join(', ')}`);
+  process.exit(1);
+}
+const isProd = process.env.NODE_ENV === 'production';
+if (isProd && process.env.JWT_SECRET.length < 32) {
+  console.error('JWT_SECRET must be at least 32 characters in production.');
+  process.exit(1);
+}
+
 // Connect to MongoDB
 connectDB();
 
 const app = express();
 
 // ── Middleware ────────────────────────────────────────────────────
+// Behind Render / Nginx / Cloudflare: trust the first proxy so req.ip and
+// req.protocol are correct (needed by the rate limiter and upload URLs).
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// FRONTEND_URL may hold several comma-separated origins,
+// e.g. "https://melchizedeckbeams.co.ke,https://www.melchizedeckbeams.co.ke"
 const allowedOrigins = [
-  'http://localhost:3000',
-  'http://localhost:5173',
-  process.env.FRONTEND_URL,
+  ...(isProd ? [] : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:4173']),
+  ...(process.env.FRONTEND_URL || '').split(',').map((o) => o.trim().replace(/\/+$/, '')),
 ].filter(Boolean);
 
+app.use(helmet({
+  // Uploaded images are embedded by the frontend, which lives on another origin.
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 app.use(cors({
   origin: allowedOrigins,
   credentials: true,
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// ── Rate limiting ─────────────────────────────────────────────────
+const limiter = (windowMinutes, limit, message) => rateLimit({
+  windowMs: windowMinutes * 60 * 1000,
+  limit,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message },
+});
+app.use('/api', limiter(15, 600, 'Too many requests, please slow down.'));
+app.use('/api/auth', limiter(15, 20, 'Too many sign-in attempts. Please try again in 15 minutes.'));
+const formLimiter = limiter(60, 10, 'Too many submissions. Please try again later.');
+app.post('/api/contact', formLimiter);
+app.post('/api/registrations', formLimiter);
+app.post('/api/donations/initiate', formLimiter);
 
 // ── Serve uploaded files as static ───────────────────────────────
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+  maxAge: '30d',
+  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+}));
 
 // ── API Routes ────────────────────────────────────────────────────
 app.use('/api/programmes',    programmeRoutes);
@@ -64,7 +106,7 @@ app.use('/api/upload',        uploadRoutes);
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'OK',
-    message: 'Melchizedek Beams API is running',
+    message: 'Melchizedeck Beams API is running',
     timestamp: new Date().toISOString(),
   });
 });
@@ -75,11 +117,14 @@ app.use((req, res) => {
 });
 
 // ── Global error handler ──────────────────────────────────────────
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(err.status || 500).json({
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
     success: false,
-    message: err.message || 'Internal Server Error',
+    // Never leak internals (stack traces, query details) to the public in production
+    message: status >= 500 && isProd ? 'Internal Server Error' : (err.message || 'Internal Server Error'),
   });
 });
 

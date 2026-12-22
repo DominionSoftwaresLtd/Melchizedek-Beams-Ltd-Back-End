@@ -23,7 +23,10 @@ router.get('/', protect, async (req, res) => {
 // ── POST /api/registrations  (public — anyone can apply) ──────────
 router.post('/', async (req, res) => {
   try {
-    const { fullName, email, phone, programmeId, programmeName, statementOfIntent } = req.body;
+    const { fullName, phone, programmeId, programmeName, statementOfIntent } = req.body;
+    const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+    if (!email || !fullName)
+      return res.status(400).json({ success: false, message: 'Full name and email are required.' });
     const existing = await Registration.findOne({
       email: email.toLowerCase(),
       programme: programmeId,
@@ -62,8 +65,9 @@ router.patch('/:id/approve', protect, authorize('admin'), async (req, res) => {
 
     // Generate a friendly temp password: first part of email + sequential number
     const emailPrefix = registration.email.split('@')[0].replace(/[^a-zA-Z0-9]/g, '');
-    const seq = Math.floor(100 + Math.random() * 900); // 3 digits
-    const tempPassword = `${emailPrefix}@${seq}`;
+    // Readable but unguessable: e.g. "jane-7Kq2-9xMp"
+    const rand = () => crypto.randomBytes(3).toString('base64url').slice(0, 4);
+    const tempPassword = `${emailPrefix.slice(0, 12) || 'student'}-${rand()}-${rand()}`;
 
     let studentUser = await User.findOne({ email: registration.email });
     if (!studentUser) {

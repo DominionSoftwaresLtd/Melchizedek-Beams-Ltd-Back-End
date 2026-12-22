@@ -1,4 +1,4 @@
-# Melchizedek Beams Ltd — Backend API
+# Melchizedeck Beams Ltd — Backend API
 
 ## Quick Start
 
@@ -20,15 +20,10 @@ Copy `.env.example` to `.env` and fill in your values.
 | `JWT_EXPIRE` | Token expiry e.g. `30d` |
 | `PORT` | Server port (default 5000) |
 
-## Testing Credentials
+## Admin Account
 
-> **For development and testing only. Change before deploying to production.**
-
-| Role | Email | Password |
-|---|---|---|
-| Admin | `info@melchizedekbeams.org` | `MelchizedekBeams` |
-
-Run `npm run seed` to create these accounts automatically.
+The first admin is created by `npm run seed` from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`.
+No credentials are stored in this repository. See [DEPLOY.md](DEPLOY.md) for hosting.
 
 ## API Endpoints
 
@@ -36,7 +31,7 @@ Run `npm run seed` to create these accounts automatically.
 | Method | Route | Description |
 |---|---|---|
 | POST | `/api/auth/login` | Login (admin or student) |
-| POST | `/api/auth/register` | Register (admin use) |
+| POST | `/api/auth/register` | Create a user (admin only) |
 | GET | `/api/auth/me` | Get current user |
 
 ### Registrations / Enrollment
