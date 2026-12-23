@@ -23,10 +23,16 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const FROM = `"Melchizedeck Beams Ltd" <${process.env.EMAIL_FROM || 'info@melchizedeckbeams.co.ke'}>`;
 
 // ── Generic send helper ───────────────────────────────────────────
-export const sendEmail = async ({ to, subject, html }) => {
+export const sendEmail = async ({ to, subject, html, text, replyTo }) => {
+  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
+    throw new Error('Email is not configured (set EMAIL_USER and EMAIL_PASSWORD)');
+  }
   const transporter = createTransporter();
-  await transporter.sendMail({ from: FROM, to, subject, html });
+  await transporter.sendMail({ from: FROM, to, subject, html, text, replyTo });
 };
+
+// Where new contact-form messages are delivered. Comma-separated list allowed.
+const ADMIN_INBOX = process.env.CONTACT_INBOX || process.env.ADMIN_EMAIL || process.env.EMAIL_USER;
 
 // ── Welcome / account created email ──────────────────────────────
 export const sendWelcomeEmail = async ({ name, email, tempPassword, programmeName }) => {
@@ -111,10 +117,67 @@ export const sendDonationReceipt = async ({ name, email, amount, cause, transact
   });
 };
 
-// ── Contact / message received confirmation ───────────────────────
-export const sendContactConfirmation = async ({ name, email }) => {
+// ── Contact: alert to the admin inbox ────────────────────────────
+// Reply-To is the visitor, so the admin can simply hit "Reply".
+export const sendContactNotification = async ({ fullName, email, phone, subject, message, createdAt }) => {
+  if (!ADMIN_INBOX) throw new Error('No admin inbox configured (set CONTACT_INBOX)');
+  const when = new Date(createdAt || Date.now()).toLocaleString('en-GB', {
+    timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+  const row = (label, value) => `
+    <tr>
+      <td style="padding:6px 0;color:#6b7280;font-size:13px;width:90px;vertical-align:top;">${label}</td>
+      <td style="padding:6px 0;color:#111827;font-size:14px;">${value}</td>
+    </tr>`;
+
+  await sendEmail({
+    to: ADMIN_INBOX,
+    replyTo: `"${String(fullName).replace(/["\r\n]/g, '')}" <${email}>`,
+    subject: `New message: ${subject} — ${fullName}`,
+    text: [
+      `New message from the website contact form`,
+      ``,
+      `Name:    ${fullName}`,
+      `Email:   ${email}`,
+      `Phone:   ${phone || '—'}`,
+      `Subject: ${subject}`,
+      `Sent:    ${when} (EAT)`,
+      ``,
+      message,
+      ``,
+      `Reply to this email to answer ${fullName} directly.`,
+    ].join('\n'),
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:580px;margin:auto;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
+        <div style="background:#011A42;padding:18px 28px;">
+          <p style="color:#F0B523;font-size:11px;letter-spacing:2px;text-transform:uppercase;margin:0;font-weight:bold;">Website contact form</p>
+          <h2 style="color:#fff;font-size:18px;margin:4px 0 0;">${esc(subject)}</h2>
+        </div>
+        <div style="padding:24px 28px;">
+          <table style="width:100%;border-collapse:collapse;">
+            ${row('From', `<strong>${esc(fullName)}</strong>`)}
+            ${row('Email', `<a href="mailto:${esc(email)}" style="color:#0B2556;">${esc(email)}</a>`)}
+            ${row('Phone', phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}" style="color:#0B2556;">${esc(phone)}</a>` : '<span style="color:#9ca3af;">Not given</span>')}
+            ${row('Received', `${esc(when)} (EAT)`)}
+          </table>
+          <div style="margin-top:18px;background:#FAF9F5;border-left:3px solid #F0B523;border-radius:6px;padding:16px 18px;color:#1f2937;font-size:14px;line-height:1.6;white-space:pre-wrap;">${esc(message)}</div>
+          <p style="margin:22px 0 0;">
+            <a href="mailto:${esc(email)}?subject=${encodeURIComponent(`Re: ${subject}`)}"
+              style="display:inline-block;background:#F0B523;color:#011A42;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:14px;">Reply to ${esc(String(fullName).split(' ')[0])}</a>
+            <a href="${SITE_URL}/admin/dashboard"
+              style="display:inline-block;margin-left:8px;color:#0B2556;padding:11px 8px;text-decoration:none;font-weight:bold;font-size:14px;">Open dashboard &rarr;</a>
+          </p>
+          <p style="color:#9ca3af;font-size:12px;margin:20px 0 0;">Tip: replying to this email goes straight to the sender.</p>
+        </div>
+      </div>`,
+  });
+};
+
+// ── Contact: receipt to the visitor ──────────────────────────────
+export const sendContactConfirmation = async ({ name, email, subject }) => {
   await sendEmail({
     to: email,
+    replyTo: ADMIN_INBOX ? ADMIN_INBOX.split(',')[0].trim() : undefined,
     subject: 'We received your message — Melchizedeck Beams',
     html: `
       <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;">
@@ -123,9 +186,9 @@ export const sendContactConfirmation = async ({ name, email }) => {
         </div>
         <div style="padding:28px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;">
           <p style="color:#374151;">Dear <strong>${esc(name)}</strong>,</p>
-          <p style="color:#374151;">Thank you for reaching out! We have received your message and will get back to you within 24–48 hours.</p>
-          <p style="color:#6b7280;font-size:13px;">In the meantime, feel free to explore our programmes at <a href="${SITE_URL}/programmes" style="color:#F0B523;">melchizedeckbeams.co.ke</a>.</p>
-          <p style="color:#9ca3af;font-size:12px;">info@melchizedeckbeams.co.ke · +254785664087</p>
+          <p style="color:#374151;">Thank you for reaching out${subject ? ` about <strong>${esc(String(subject).toLowerCase())}</strong>` : ''}. We have received your message and will get back to you within 24–48 hours.</p>
+          <p style="color:#6b7280;font-size:13px;">In the meantime, feel free to explore our programmes at <a href="${SITE_URL}/programmes" style="color:#B8860B;">melchizedeckbeams.co.ke</a>.</p>
+          <p style="color:#9ca3af;font-size:12px;">info@melchizedeckbeams.co.ke · +254 785 664 087</p>
         </div>
       </div>`,
   });
