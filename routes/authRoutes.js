@@ -20,7 +20,40 @@ const userResponse = (user) => ({
   email: user.email,
   role: user.role,
   mustChangePassword: user.mustChangePassword,
+  avatar: user.avatar,
 });
+
+// Shown to the admin under Members
+const recordLogin = (user) =>
+  User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() }, $inc: { loginCount: 1 } }).catch(() => {});
+
+// Verify a Google OAuth access token: it must be issued to OUR client ID
+// (stops tokens minted for other apps being replayed here) and carry a verified email.
+const verifyGoogleToken = async (accessToken) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) {
+    const err = new Error('Google sign-in is not set up yet. Please use your email and password.');
+    err.status = 503;
+    throw err;
+  }
+  const info = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+    { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+  if (info.error || info.aud !== clientId || info.email_verified !== 'true' || !info.email) {
+    const err = new Error('Google sign-in could not be verified. Please try again.');
+    err.status = 401;
+    throw err;
+  }
+  const profile = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(8000),
+  }).then((r) => r.json()).catch(() => ({}));
+  return {
+    googleId: info.sub,
+    email: info.email.toLowerCase(),
+    name: profile.name || info.email.split('@')[0],
+    avatar: profile.picture,
+  };
+};
 
 // ── POST /api/auth/login ──────────────────────────────────────────
 router.post('/login', async (req, res) => {
@@ -33,10 +66,37 @@ router.post('/login', async (req, res) => {
     const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
     if (!user || !(await user.matchPassword(password)))
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
+    await recordLogin(user);
 
     res.json({ success: true, token: signToken(user._id), user: userResponse(user) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ── POST /api/auth/google ─────────────────────────────────────────
+// "Continue with Google": signs in an existing account with the same email,
+// or creates a new student account. Admins can use it too if their Google
+// email matches their admin account.
+router.post('/google', async (req, res) => {
+  try {
+    const accessToken = str(req.body.accessToken);
+    if (!accessToken) return res.status(400).json({ success: false, message: 'Missing Google token' });
+    const g = await verifyGoogleToken(accessToken);
+
+    let user = await User.findOne({ $or: [{ googleId: g.googleId }, { email: g.email }] });
+    if (user) {
+      let changed = false;
+      if (!user.googleId) { user.googleId = g.googleId; changed = true; }
+      if (!user.avatar && g.avatar) { user.avatar = g.avatar; changed = true; }
+      if (changed) await user.save();
+    } else {
+      user = await User.create({ name: g.name, email: g.email, googleId: g.googleId, avatar: g.avatar, role: 'student' });
+    }
+    await recordLogin(user);
+    res.json({ success: true, token: signToken(user._id), user: userResponse(user) });
+  } catch (err) {
+    res.status(err.status || 500).json({ success: false, message: err.status ? err.message : 'Google sign-in failed. Please try again.' });
   }
 });
 
@@ -73,7 +133,8 @@ router.patch('/change-password', protect, async (req, res) => {
     if (newPassword.length < 8)
       return res.status(400).json({ success: false, message: 'New password must be at least 8 characters' });
     const user = await User.findById(req.user._id).select('+password');
-    if (!(await user.matchPassword(currentPassword)))
+    // Google-only accounts have no password yet and may set one directly
+    if (user.password && !(await user.matchPassword(currentPassword)))
       return res.status(401).json({ success: false, message: 'Current password is incorrect' });
 
     user.password = newPassword;

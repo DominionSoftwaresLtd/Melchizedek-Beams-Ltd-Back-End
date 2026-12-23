@@ -17,7 +17,12 @@ const userSchema = new mongoose.Schema({
   name:  { type: String, required: [true, 'Please add a name'], trim: true },
   email: { type: String, required: [true, 'Please add an email'], unique: true, lowercase: true,
     match: [/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, 'Please add a valid email'] },
-  password: { type: String, required: [true, 'Please add a password'], minlength: 6, select: false },
+  // Accounts created with Google have no password until they set one via "Forgot password".
+  password: { type: String, required: [function () { return !this.googleId; }, 'Please add a password'], minlength: 6, select: false },
+  googleId: { type: String, index: { unique: true, sparse: true } },
+  avatar:   String,
+  lastLoginAt: Date,
+  loginCount:  { type: Number, default: 0 },
   role:     { type: String, enum: ['admin', 'student'], default: 'student' },
   phone:    String,
   registrationId:    { type: mongoose.Schema.Types.ObjectId, ref: 'Registration' },
@@ -36,6 +41,7 @@ userSchema.pre('save', async function (next) {
 });
 
 userSchema.methods.matchPassword = async function (entered) {
+  if (!this.password || !entered) return false;
   return await bcrypt.compare(entered, this.password);
 };
 

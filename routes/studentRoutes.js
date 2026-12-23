@@ -15,14 +15,30 @@ router.get('/me', protect, async (req, res) => {
   }
 });
 
-// GET /api/students  — admin: list all students
+// GET /api/students  — admin: every member account (students and Google sign-ups)
 router.get('/', protect, authorize('admin'), async (req, res) => {
   try {
-    const students = await User.find({ role: 'student' })
-      .populate('progress.programmeId', 'title beamType')
-      .select('-password')
-      .sort({ createdAt: -1 });
-    res.json({ success: true, count: students.length, data: students });
+    const users = await User.find({ role: 'student' })
+      .populate('progress.programmeId', 'title beamType syllabus')
+      .select('+password -resetToken -resetTokenExpiry')
+      .sort({ lastLoginAt: -1, createdAt: -1 })
+      .lean();
+    const data = users.map(({ password, googleId, ...u }) => ({
+      ...u,
+      signInMethods: [password && 'Email', googleId && 'Google'].filter(Boolean),
+    }));
+    res.json({ success: true, count: data.length, data });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// DELETE /api/students/:id  — admin: remove a member account (never an admin)
+router.delete('/:id', protect, authorize('admin'), async (req, res) => {
+  try {
+    const user = await User.findOneAndDelete({ _id: req.params.id, role: 'student' });
+    if (!user) return res.status(404).json({ success: false, message: 'Member not found' });
+    res.json({ success: true, data: {} });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

@@ -1,27 +1,15 @@
 import mongoose from 'mongoose';
 
 const gallerySchema = new mongoose.Schema({
-  title: {
-    type: String,
-    required: [true, 'Please add an image title'],
-    trim: true,
-  },
-  category: {
-    type: String,
-    required: true,
-    enum: ['Fellowship Meetings', 'Conferences', 'Community Outreach', 'Graduation Days'],
-  },
+  // Only the image is required: the admin gallery is upload-and-arrange.
   imageUrl: {
     type: String,
-    required: [true, 'Please add an image URL'],
+    required: [true, 'Please add an image'],
   },
-  caption: {
-    type: String,
-  },
-  order: {
-    type: Number,
-    default: 0,
-  },
+  title:    { type: String, trim: true, default: '' },
+  category: { type: String, trim: true },
+  caption:  { type: String },
+  order:    { type: Number, default: 0 },
 }, {
   timestamps: true,
 });
