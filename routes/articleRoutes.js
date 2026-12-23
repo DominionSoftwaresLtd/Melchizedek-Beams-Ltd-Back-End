@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import Article from '../models/Article.js';
 
 import { protect, authorize } from '../middleware/auth.js';
@@ -25,7 +26,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const article = await Article.findOneAndUpdate(
-      { $or: [{ _id: req.params.id }, { slug: req.params.id }] },
+      mongoose.isValidObjectId(req.params.id) ? { _id: req.params.id } : { slug: String(req.params.id) },
       { $inc: { views: 1 } },
       { new: true }
     );
@@ -50,17 +51,20 @@ router.post('/', protect, authorize('admin'), async (req, res) => {
   }
 });
 
-// Update article
+// Update article (load + save so validation and the summary/slug hooks run)
 router.put('/:id', protect, authorize('admin'), async (req, res) => {
   try {
-    const article = await Article.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    const article = await Article.findById(req.params.id);
 
     if (!article) {
       return res.status(404).json({ success: false, message: 'Article not found' });
     }
+
+    const { _id, slug, views, createdAt, updatedAt, ...changes } = req.body;
+    // A new text gets a fresh summary unless one is supplied.
+    if (changes.content !== undefined && changes.summary === undefined) changes.summary = '';
+    article.set(changes);
+    await article.save();
 
     res.json({ success: true, data: article });
   } catch (error) {

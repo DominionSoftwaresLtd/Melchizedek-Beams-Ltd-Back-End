@@ -95,35 +95,8 @@ const programmes = [
   },
 ];
 
-const articles = [
-  {
-    title: 'The Heart of Discipleship: Following Christ Daily',
-    category: 'Devotionals',
-    author: 'Rev. Samuel Kariuki',
-    readTime: '5 min',
-    summary: 'Discover what it truly means to be a disciple of Jesus in everyday life.',
-    content: 'Discipleship is not merely attending church services. It is a daily commitment to follow Jesus...',
-    published: true,
-  },
-  {
-    title: 'Prayer: The Foundation of Kingdom Impact',
-    category: 'Devotionals',
-    author: 'Mama Esther Njeri',
-    readTime: '6 min',
-    summary: 'How prayer is the foundation of all effective ministry and kingdom work.',
-    content: 'Everything rises and falls on prayer. This is a biblical reality the church must embrace...',
-    published: true,
-  },
-  {
-    title: 'Walking in Holiness in a Compromising World',
-    category: 'Discipleship Insights',
-    author: 'Sister Grace Wanjiru',
-    readTime: '7 min',
-    summary: 'Practical guidance on maintaining biblical standards in a culture that rejects God\'s ways.',
-    content: 'The call to holiness is not optional. God says "Be holy, for I am holy"...',
-    published: true,
-  },
-];
+// News & events are published by the admin from the dashboard; no sample posts.
+const articles = [];
 
 const team = [
   {

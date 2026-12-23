@@ -6,17 +6,23 @@ const articleSchema = new mongoose.Schema({
   type: {
     type: String,
     enum: ['Article', 'Devotional', 'Event'],
-    default: 'Article',
+    default: 'Event',
   },
   category: {
     type: String,
-    required: true,
     enum: ['Announcements', 'Study Notes', 'Devotionals', 'Discipleship Insights', 'Events'],
+    default: 'Events',
   },
-  author:       { type: String, required: true },
+  author:       { type: String, default: 'Melchizedeck Beams' },
   readTime:     { type: String, default: '5 min' },
-  featuredImage:{ type: String, default: '/images/articles/default.jpg' },
-  summary:      { type: String, required: true },
+  featuredImage:{ type: String, default: '' },
+  // Extra photos shown as a gallery on the post page (the cover is featuredImage).
+  images:       {
+    type: [String],
+    default: [],
+    validate: { validator: (v) => v.length <= 20, message: 'A post can have at most 20 photos' },
+  },
+  summary:      { type: String, trim: true },
   content:      { type: String, required: true },
   // Event-specific fields
   eventDate:    { type: Date },
@@ -25,9 +31,21 @@ const articleSchema = new mongoose.Schema({
   views:        { type: Number, default: 0 },
 }, { timestamps: true });
 
-articleSchema.pre('save', function (next) {
+// Listings need a short summary; derive one from the text when none is given.
+articleSchema.pre('validate', function (next) {
+  if (!this.summary && this.content) {
+    const text = this.content.replace(/\s+/g, ' ').trim();
+    this.summary = text.length > 180 ? `${text.slice(0, 177).replace(/\s+\S*$/, '')}…` : text;
+  }
+  next();
+});
+
+articleSchema.pre('save', async function (next) {
   if (!this.slug) {
-    this.slug = this.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const base = this.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'post';
+    // Two posts may share a title (e.g. a yearly event); keep slugs unique.
+    const taken = await this.constructor.exists({ slug: base });
+    this.slug = taken ? `${base}-${Date.now().toString(36)}` : base;
   }
   next();
 });
