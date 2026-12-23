@@ -1,43 +1,36 @@
 import mongoose from 'mongoose';
 
+const httpUrl = {
+  validator: (v) => !v || /^https?:\/\//i.test(v),
+  message: 'Links must start with http:// or https://',
+};
+
 const resourceSchema = new mongoose.Schema({
-  title: {
+  title:       { type: String, required: [true, 'Please add a title'], trim: true, maxlength: 160 },
+  description: { type: String, trim: true, default: '', maxlength: 1000 },
+  // PDF = uploaded document, Video = YouTube (or other) link, Photo = album, Link = website
+  kind: {
     type: String,
-    required: [true, 'Please add a resource title'],
-    trim: true,
-  },
-  description: {
-    type: String,
+    enum: ['PDF', 'Video', 'Photo', 'Link'],
     required: true,
   },
-  type: {
-    type: String,
-    enum: ['PDF', 'Audio', 'Video', 'Document'],
-    required: true,
+  // The document, video or website address. For a photo album this is the cover.
+  url:       { type: String, required: [true, 'Please add a file or link'], validate: httpUrl },
+  // Optional cover image for documents and links.
+  thumbnail: { type: String, default: '', validate: httpUrl },
+  // Photo albums: every photo, cover first.
+  images: {
+    type: [String],
+    default: [],
+    validate: [
+      { validator: (v) => v.length <= 40, message: 'An album can have at most 40 photos' },
+      { validator: (v) => v.every((u) => /^https?:\/\//i.test(u)), message: 'Invalid photo address' },
+    ],
   },
-  category: {
-    type: String,
-    enum: ['Study Guides', 'Devotionals', 'Sermons', 'Teaching Materials', 'Other'],
-    required: true,
-  },
-  fileUrl: {
-    type: String,
-    required: [true, 'Please add a file URL'],
-  },
-  fileSize: {
-    type: String,
-  },
-  downloads: {
-    type: Number,
-    default: 0,
-  },
-  featured: {
-    type: Boolean,
-    default: false,
-  },
-}, {
-  timestamps: true,
-});
+  fileSize:  { type: Number },
+  published: { type: Boolean, default: true },
+  downloads: { type: Number, default: 0 },
+}, { timestamps: true });
 
 const Resource = mongoose.model('Resource', resourceSchema);
 
